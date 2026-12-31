@@ -8,6 +8,8 @@ import os
 from pathlib import Path
 from dotenv import load_dotenv
 from email.message import EmailMessage
+from main.request.login import login
+from main.request.update import update  
 
 app = FastAPI()
 password_hash = PasswordHash.recommended()
@@ -47,5 +49,17 @@ def register(user: register, db: session = Depends(get_db)):
     return {"status": "success", "message": "account created"}
 
 @app.post("/user/login") 
-def login():
+def login(user: login, db: session = Depends(get_db)):
+    check_username_query = text("SELECT username FROM users WHERE username=:username")
+    username = db.execute(check_username_query, {"username": user.username}).first()
+    if username is None:
+        raise HTTPException(status_code=401, detail="Invalid username or password")
+    retrieve_password_query = text("SELECT password FROM users WHERE username=:username")
+    existing_password = db.execute(retrieve_password_query, {"username": user.username}).scalar()
+    if existing_password is None or not password_hash.verify( user.password, existing_password):
+        raise HTTPException(status_code=401, detail="Invalid username or password")
+    return {"status": "success", "message": "login successful"}
+
+@app.put("/user/update/{id}")
+def updateUserDetails(user: update, db: session = Depends(get_db)):
     pass 
