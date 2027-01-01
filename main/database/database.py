@@ -16,7 +16,7 @@ Base = declarative_base()
 
 def get_db():
     """Provide a database session and close it after use."""
-    db = SessionLocal()
+    db = session()
     try:
         yield db
     finally:

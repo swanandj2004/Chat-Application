@@ -9,7 +9,9 @@ from pathlib import Path
 from dotenv import load_dotenv
 from email.message import EmailMessage
 from main.request.login import login
-from main.request.update import update  
+from main.request.updateUsername import updateUsername 
+from main.request.updateEmail import updateEmail 
+from mai.request.updatePassword import updatePassword
 import random
 
 app = FastAPI()
@@ -65,16 +67,51 @@ def login(user: login, db: session = Depends(get_db)):
     message['Subject'] = "Login Request"
     message['From'] = os.environ['SMTP_FROM']
     message['To'] = email
-    message.set_content("Your one-time user verification code is: {login_code}")
+    message.set_content(f"Your one-time user verification code is: {login_code}")
     with smtplib.SMTP(os.environ['SMTP_HOST'], int(os.environ["SMTP_PORT"])) as smtp:
         smtp.starttls()
         smtp.login(os.environ["SMTP_USERNAME"], os.environ["SMTP_PASSWORD"])
         smtp.send_message(message)
     verificationCode = user.verificationCode
     if verificationCode != login_code:
-        raise HTTPException(status_code=404, detail="user verification failed")
+        raise HTTPException(status_code=401, detail="user verification failed")
     return {"status": "success", "message": "login successful"}
 
-@app.put("/user/update/{id}")
-def updateUserDetails(user: update, db: session = Depends(get_db)):
-    pass 
+@app.put("/user/update/username/{id}")
+def updateUsername(user: updateUsername, db: session = Depends(get_db)):
+    ## authenticate and authorize user first on the basis of id
+    new_username = user.username 
+    check_username_query = text("SELECT username FROM users WHERE username=:username").scalar()
+    existing_username = db.execute(check_username_query, {"username": new_username})
+    if existing_username is not None:
+        raise HTTPException(status_code=409, detail="A user with this username already exists, please select a different username")
+    update_username_query = text("UPDATE users SET username=:username WHERE id=:id")
+    db.execute(update_username_query, {"id": id, "username": new_username})
+    db.commit()
+    return {"status": "success", "message": "Your username is updated successfully!"}
+
+@app.put("/user/update/email/{id}")
+def updateEmail(user: updateEmail, db: session = Depends(get_db)):
+    # authenticate and authorize user first on the basis of id 
+    new_email = user.email 
+    check_email_query = text("SELECT email FROM users WHERE email=:email")
+    existing_email = db.execute(check_email_query, {"email": new_email})
+    if existing_email is not None:
+        raise HTTPException(status_code=409, detail="A user with this email already exists, please select a different email")
+    verify_email_code = random.randint(0, 999999)
+    message = EmailMessage()
+    message['Subject'] = "Email Update Request"
+    message['From'] = os.environ['SMTP_FROM']
+    message['To'] = new_email
+    message.set_content(f"Your one-time email verification code is: {verify_email_code}")
+    with smtplib.SMTP(os.environ['SMTP_HOST'], int(os.environ["SMTP_PORT"])) as smtp:
+        smtp.starttls()
+        smtp.login(os.environ["SMTP_USERNAME"], os.environ["SMTP_PASSWORD"])
+        smtp.send_message(message)
+    verificationCode = user.verificationCode
+    if verificationCode != verify_email_code:
+        raise HTTPException(status_code=401, detail="email verification failed")
+    update_email_query = text("UPDATE users SET email=:email WHERE id=:id")
+    db.execute(update_email_query, {"id": id, "email": new_email})
+    db.commit()
+    return {"status": "success", "message": "Your email is updated successfully!"}
