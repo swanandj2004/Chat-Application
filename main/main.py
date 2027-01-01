@@ -115,3 +115,12 @@ def updateEmail(user: updateEmail, db: session = Depends(get_db)):
     db.execute(update_email_query, {"id": id, "email": new_email})
     db.commit()
     return {"status": "success", "message": "Your email is updated successfully!"}
+
+@app.put("/update/user/password/{id}")
+def updatePassword(user: updatePassword, db: session = Depends(get_db)):
+    #authenticate and authorize user on the basis of id
+    new_password = password_hash.hash(user.password)
+    update_password_query = text("UPDATE users SET password=:password WHERE id=:id")
+    db.execute(update_password_query, {"id": id, "password": new_password})
+    db.commit()
+    return {"status": "success", "message": "Your password is updated successfully!"}
