@@ -11,13 +11,15 @@ from email.message import EmailMessage
 from main.request.login import login
 from main.request.updateUsername import updateUsername 
 from main.request.updateEmail import updateEmail 
-from mai.request.updatePassword import updatePassword
+from main.request.updatePassword import updatePassword
 import random
+import redis
 
 app = FastAPI()
 password_hash = PasswordHash.recommended()
 
 load_dotenv(Path(__file__).resolve().with_name(".env"))
+redis_client = redis.Redis.from_url(os.environ["REDIS"], decode_responses=True)
 
 
 @app.get("/home")
